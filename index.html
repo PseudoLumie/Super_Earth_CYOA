@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>超级地球真理部：公民转生与服役评估表</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 字体已切换为本地/系统工业军用字体栈，避免国内直连 Google Fonts 卡顿 -->
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            se: {
+              bg: '#0b0e12',
+              panel: '#141921',
+              panelLight: '#1c232e',
+              yellow: '#ffe81f',
+              yellowDim: '#c7b314',
+              red: '#ef4444',
+              green: '#22c55e',
+              border: '#2a3441',
+              text: '#f3f4f6',
+              muted: '#94a3b8'
+            }
+          },
+          fontFamily: {
+            hud: ['"Bahnschrift"', '"DIN Alternate"', '"Segoe UI"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif'],
+            sans: ['"PingFang SC"', '"Hiragino Sans GB"', '"Microsoft YaHei"', '"Noto Sans SC"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', '"Cascadia Mono"', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* 全局底色与细微战术网格背景 */
+    body {
+      background-color: #0b0e12;
+      color: #f3f4f6;
+      background-image:
+        linear-gradient(rgba(255, 232, 31, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 232, 31, 0.03) 1px, transparent 1px);
+      background-size: 32px 32px;
+      overflow-x: hidden;
+    }
+
+    /* 细微CRT扫描线覆层 */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.14) 0px,
+        rgba(0, 0, 0, 0.14) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      opacity: 0.35;
+    }
+
+    /* 战术切角边框效果 */
+    .chamfer-box {
+      clip-path: polygon(
+        0 10px, 10px 0,
+        100% 0, 100% calc(100% - 10px),
+        calc(100% - 10px) 100%, 0 100%
+      );
+    }
+
+    .chamfer-btn {
+      clip-path: polygon(
+        0 6px, 6px 0,
+        100% 0, 100% calc(100% - 6px),
+        calc(100% - 6px) 100%, 0 100%
+      );
+    }
+
+    /* 选项卡片交互样式 */
+    .option-card {
+      position: relative;
+      background-color: #141921;
+      border: 1px solid #2a3441;
+      transition: all 0.16s ease-out;
+      cursor: pointer;
+    }
+
+    .option-card:hover:not(.is-locked) {
+      border-color: rgba(255, 232, 31, 0.65);
+      background-color: #1a212c;
+      transform: translateY(-1px);
+    }
+
+    .option-card.is-selected {
+      border-color: #ffe81f;
+      background-color: rgba(255, 232, 31, 0.09);
+      box-shadow: inset 0 0 18px rgba(255, 232, 31, 0.12), 0 0 12px rgba(255, 232, 31, 0.18);
+    }
+
+    .option-card.is-selected::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 4px;
+      height: 100%;
+      background-color: #ffe81f;
+    }
+
+    .option-card.is-locked {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    /* 警告闪烁动画 */
+    @keyframes hudBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-hud-blink {
+      animation: hudBlink 0.9s infinite;
+    }
+
+    /* 印章盖章动画 */
+    @keyframes stampDrop {
+      0% { transform: scale(1.6) rotate(-8deg); opacity: 0; }
+      70% { transform: scale(0.95) rotate(-3deg); opacity: 1; }
+      100% { transform: scale(1) rotate(-3deg); opacity: 1; }
+    }
+    .stamp-animate {
+      animation: stampDrop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 自定义滚动条 */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0e12;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a3441;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #ffe81f;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-se-yellow selection:text-black pb-24">
+  <!-- 扫描线层 -->
+  <div class="scanlines"></div>
+
+  <!-- 顶部吸顶战术状态栏 (Sticky HUD) -->
+  <header class="sticky top-0 z-40 bg-[#0b0e12]/95 backdrop-blur-md border-b-2 border-se-yellow shadow-[0_4px_24px_rgba(0,0,0,0.85)]">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2 sm:py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2 sm:gap-3">
+      <!-- 左侧：点数与进度 -->
+      <div class="flex items-center justify-between sm:justify-start gap-3 sm:gap-6">
+        <!-- 民主点数显示 -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div class="w-8 h-8 sm:w-10 sm:h-10 bg-se-yellow text-black flex items-center justify-center font-hud font-bold text-sm sm:text-lg chamfer-btn shrink-0">
+            DP
+          </div>
+          <div>
+            <div class="text-[10px] sm:text-[11px] uppercase tracking-wider sm:tracking-widest text-se-muted font-hud">
+              剩余民主点数<span class="hidden sm:inline"> / DEMOCRACY PTS</span>
+            </div>
+            <div class="flex items-center gap-1.5 sm:gap-2">
+              <span id="hud-points" class="text-xl sm:text-3xl font-hud font-bold text-se-yellow leading-none">20</span>
+              <span id="hud-deficit-warn" class="hidden text-[11px] sm:text-sm font-bold text-se-red bg-se-red/15 border border-se-red px-1.5 sm:px-2 py-0.5 animate-hud-blink">
+                ⚠️ 点数透支
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分割线 -->
+        <div class="hidden sm:block h-9 w-px bg-se-border"></div>
+
+        <!-- 必选进度 -->
+        <div class="flex flex-col min-w-[110px] sm:min-w-[140px]">
+          <div class="flex items-center justify-between text-[11px] sm:text-xs font-hud text-se-muted mb-1">
+            <span>必选进度</span>
+            <span id="hud-progress-text" class="text-se-yellow font-bold">0 / 9</span>
+          </div>
+          <div class="w-full h-1.5 sm:h-2 bg-se-panelLight border border-se-border overflow-hidden">
+            <div id="hud-progress-bar" class="h-full bg-se-yellow transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：快捷操作按钮 -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="btn-randomize" type="button"
+          class="flex-1 md:flex-none px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-hud font-bold tracking-wider uppercase bg-se-panelLight text-se-yellow border border-se-yellow/70 hover:bg-se-yellow hover:text-black transition-colors chamfer-btn">
+          ⚡ 随机空投配置
+        </button>
+        <button id="btn-reset" type="button"
+          class="flex-1 md:flex-none px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs sm:text-sm font-hud font-bold tracking-wider uppercase bg-se-panelLight text-se-text border border-se-border hover:border-se-red hover:text-se-red transition-colors chamfer-btn">
+          ↺ 重置档案
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容容器 -->
+  <main class="max-w-6xl mx-auto px-4 pt-8 space-y-10">
+
+    <!-- 头部引言区 -->
+    <section class="relative bg-se-panel border border-se-border border-t-4 border-t-se-yellow p-6 sm:p-8 chamfer-box shadow-2xl">
+      <div class="flex flex-col md:flex-row items-start md:items-center gap-5">
+        <!-- 超级地球风格战术徽章 SVG -->
+        <div class="shrink-0 w-16 h-16 sm:w-20 sm:h-20 bg-se-bg border-2 border-se-yellow flex items-center justify-center chamfer-btn">
+          <svg viewBox="0 0 64 64" class="w-12 h-12 text-se-yellow" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="32" cy="32" r="24" stroke-dasharray="6 3"/>
+            <circle cx="32" cy="32" r="15" />
+            <path d="M32 8V56M8 32H56" stroke-opacity="0.5"/>
+            <polygon points="32,16 36,28 48,32 36,36 32,48 28,36 16,32 28,28" fill="currentColor" />
+          </svg>
+        </div>
+
+        <div class="space-y-2 flex-1">
+          <div class="inline-flex items-center gap-2 text-xs font-hud tracking-widest text-se-yellow uppercase bg-se-yellow/10 border border-se-yellow/40 px-2.5 py-0.5">
+            <span>MINISTRY OF TRUTH // FORM-40K-HD2</span>
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white">
+            超级地球真理部：公民转生与服役评估表
+          </h1>
+          <p class="text-sm sm:text-base text-gray-300 leading-relaxed pt-1">
+            <strong class="text-se-yellow">致新生的爱国者：</strong>
+            很不幸，你原本世界变成了卡<span class="bg-black text-se-red px-1.5 py-0.5 font-mono text-xs border border-se-red/50">【已删除】</span>，但极其幸运的是，你获得了投胎到<strong class="text-white">超级地球</strong>、为管理式民主献身的无上荣耀！在正式空投之前，真理部为你分配了 <strong class="text-se-yellow font-hud text-lg">20点“民主点数”</strong> 用于定制你的来世档案。
+          </p>
+        </div>
+      </div>
+
+      <!-- 规则提示栏 -->
+      <div class="mt-6 pt-4 border-t border-se-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
+        <div class="bg-se-bg/80 border border-se-border px-3 py-2 flex items-center gap-2">
+          <span class="text-se-yellow font-bold font-hud">01</span>
+          <span>初始点数：<strong class="text-se-yellow">20 点</strong></span>
+        </div>
+        <div class="bg-se-bg/80 border border-se-border px-3 py-2 flex items-center gap-2">
+          <span class="text-se-green font-bold font-hud">[+X]</span>
+          <span>增加可用点数（负面/挑战）</span>
+        </div>
+        <div class="bg-se-bg/80 border border-se-border px-3 py-2 flex items-center gap-2">
+          <span class="text-se-red font-bold font-hud">[-X]</span>
+          <span>消耗可用点数（正面/福利）</span>
+        </div>
+        <div class="bg-se-bg/80 border border-se-border px-3 py-2 flex items-center gap-2">
+          <span class="text-se-yellow font-bold font-hud">!</span>
+          <span>最终剩余点数<strong class="text-se-red">不可为负数</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 动态渲染的表单区块容器 -->
+    <div id="cyoa-sections" class="space-y-10"></div>
+
+<section id="honors" class="bg-se-panel border border-se-border border-t-2 border-t-se-yellow p-5 sm:p-7 chamfer-box space-y-4">
+<div class="flex flex-wrap justify-between items-center gap-3"><div><div class="text-xs font-hud text-se-yellow tracking-widest">MINISTRY OF TRUTH // HONORS DATABASE</div><h2 class="text-xl font-black">超级地球荣誉档案库</h2></div><span id="honors-count" class="font-hud text-se-yellow text-xl"></span></div>
+<div class="h-2 bg-se-bg border border-se-border"><div id="honors-bar" class="h-full bg-se-yellow transition-all" style="width:0%"></div></div>
+<div class="flex flex-wrap gap-2 text-xs"><button class="border border-se-border px-3 py-2 hover:border-se-yellow" onclick="setHonorFilter('all')">全部</button><button class="border border-se-border px-3 py-2 hover:border-se-yellow" onclick="setHonorFilter('open')">已发现</button><button class="border border-se-border px-3 py-2 hover:border-se-yellow" onclick="setHonorFilter('locked')">未发现</button><button class="border border-se-border px-3 py-2 hover:border-se-yellow" onclick="setHonorFilter('end')">命运档案</button><button class="ml-auto border border-se-border px-3 py-2 hover:border-se-red" onclick="resetHonors()">清除收藏</button></div>
+<div id="honors-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div><p id="honors-storage" class="text-xs text-se-muted"></p></section>
+    <!-- 真理部免责声明 -->
+    <section class="bg-se-red/5 border border-se-red/40 border-l-4 border-l-se-red p-5 chamfer-box">
+      <div class="flex items-start gap-3">
+        <div class="text-se-red text-xl leading-none mt-0.5">⚠️</div>
+        <div class="space-y-1">
+          <h3 class="text-sm sm:text-base font-bold text-se-red tracking-wide uppercase font-hud">
+            真理部免责声明（隐藏规则）
+          </h3>
+          <p class="text-xs sm:text-sm text-gray-300 leading-relaxed italic">
+            注：本表格最终解释权归超级地球真理部所有。若后台评估系统检测到您的“爱国热忱”低于平均值（例如试图通过堆叠安全选项来逃避前线服役），真理部保留随时将您的岗位免费升级为“绝地潜兵”并空投至最高难度星球的权利。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 提交审批操作区 -->
+    <section class="text-center space-y-4">
+      <div id="validation-error" class="hidden max-w-2xl mx-auto bg-se-red/15 border border-se-red text-se-red px-4 py-3 text-sm font-medium text-left chamfer-btn">
+      </div>
+
+      <button id="btn-submit" type="button"
+        class="w-full sm:w-auto min-w-[300px] px-8 py-4 bg-se-yellow text-black font-hud font-black text-base sm:text-lg tracking-wider uppercase hover:bg-yellow-300 active:scale-[0.99] transition-all shadow-[0_0_24px_rgba(255,232,31,0.35)] chamfer-btn">
+        ▶ 提交真理部审批 / 生成服役档案
+      </button>
+    </section>
+
+    <!-- 最终生成的《超级地球公民服役档案卡》 -->
+    <section id="dossier-container" class="hidden">
+      <div id="dossier-card" class="relative bg-[#10151d] border-2 border-se-yellow p-6 sm:p-8 chamfer-box shadow-[0_0_40px_rgba(0,0,0,0.9)]">
+        <!-- 档案卡页眉 -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-se-border">
+          <div>
+            <div class="text-xs font-hud tracking-widest text-se-yellow uppercase">
+              SUPER EARTH ARMED FORCES // OFFICIAL RECORD
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">
+              《超级地球公民服役档案卡》
+            </h2>
+          </div>
+          <div class="text-left sm:text-right font-hud">
+            <div class="text-xs text-se-muted">档案编号</div>
+            <div id="dossier-id" class="text-sm font-bold text-se-yellow tracking-wider">SE-000000</div>
+          </div>
+        </div>
+
+        <!-- 审批印章区 -->
+        <div id="dossier-stamp-area" class="my-6"></div>
+
+        <!-- 档案详细内容网格 -->
+        <div id="dossier-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm"></div>
+
+        <!-- 特质汇总 -->
+        <div class="mt-4 bg-se-bg/80 border border-se-border p-4">
+          <div class="text-xs font-hud text-se-muted uppercase tracking-wider mb-2">已装配特质列表</div>
+          <div id="dossier-traits" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- 点数算式与余额 -->
+        <div class="mt-4 bg-se-bg border border-se-yellow/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-hud text-se-muted uppercase">民主点数结算算式</div>
+            <div id="dossier-formula" class="text-xs sm:text-sm font-mono text-gray-300 mt-1 break-all"></div>
+          </div>
+          <div class="shrink-0 text-left sm:text-right">
+            <div class="text-xs font-hud text-se-muted uppercase">最终剩余点数</div>
+            <div id="dossier-final-points" class="text-2xl font-hud font-bold text-se-yellow">0</div>
+          </div>
+        </div>
+
+        <section id="new-honors" class="mt-6 space-y-2"></section>
+        <section id="fate-panel" class="mt-6 border border-se-yellow/40 bg-se-bg p-5 chamfer-box">
+          <div class="text-xs font-hud tracking-widest text-se-yellow">PERSONAL FATE // CLASSIFIED</div>
+          <button id="fate-reveal" type="button" data-html2canvas-ignore="true" class="mt-3 bg-se-yellow text-black font-bold px-4 py-3 chamfer-btn" onclick="revealFate()">🔒 查看个人命运预测 // 绝密</button>
+          <div id="fate-content" class="hidden mt-4 space-y-4"></div>
+        </section>
+        <!-- 导出图片底部防伪印记（仅在截图时可见） -->
+        <div id="dossier-export-footer" class="hidden mt-5 pt-3 border-t border-se-border/60 flex items-center justify-between text-[11px] font-hud text-se-muted">
+          <span>MINISTRY OF TRUTH // SUPER EARTH ARCHIVE</span>
+          <span>FOR LIBERTY, PEACE AND MANAGED DEMOCRACY</span>
+        </div>
+        <!-- 分享与导出按钮（截图时自动忽略） -->
+        <div data-html2canvas-ignore="true" class="mt-6 flex flex-col sm:flex-row items-center justify-end gap-3">
+          <button id="btn-export-img" type="button"
+            class="w-full sm:w-auto px-6 py-2.5 bg-se-yellow text-black border border-se-yellow hover:bg-yellow-300 font-hud font-bold text-sm tracking-wider uppercase transition-colors chamfer-btn">
+            📸 保存档案卡为图片
+          </button>
+          <button id="btn-copy" type="button"
+            class="w-full sm:w-auto px-6 py-2.5 bg-se-panelLight text-se-yellow border border-se-yellow hover:bg-se-yellow hover:text-black font-hud font-bold text-sm tracking-wider uppercase transition-colors chamfer-btn">
+            📋 一键复制配置文本
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 档案卡图片预览弹窗（手机端/微信内置浏览器可直接长按保存） -->
+  <div id="img-modal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm p-4 overflow-y-auto flex items-start sm:items-center justify-center">
+    <div class="relative w-full max-w-2xl bg-se-panel border-2 border-se-yellow p-4 sm:p-5 chamfer-box my-auto space-y-3">
+      <div class="flex items-center justify-between gap-2 border-b border-se-border pb-2">
+        <div class="text-sm font-hud font-bold text-se-yellow">📸 服役档案卡已生成（手机端可长按图片保存）</div>
+        <button id="img-modal-close" type="button" class="px-2.5 py-1 text-xs font-hud font-bold border border-se-border text-se-text hover:border-se-red hover:text-se-red">✕ 关闭</button>
+      </div>
+      <div class="max-h-[70vh] overflow-y-auto border border-se-border bg-[#0b0e12] p-2">
+        <img id="img-modal-preview" src="" alt="超级地球公民服役档案卡" class="w-full h-auto block" />
+      </div>
+      <div class="flex flex-col sm:flex-row justify-end gap-2">
+        <a id="img-modal-download" href="#" download="超级地球服役档案.png"
+          class="text-center px-5 py-2 bg-se-yellow text-black font-hud font-bold text-sm hover:bg-yellow-300 chamfer-btn">
+          ⬇ 下载 PNG 图片
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部轻量 Toast 提示 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 bg-se-yellow text-black font-hud font-bold text-sm shadow-2xl chamfer-btn">
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 超级地球真理部：公民转生与服役评估表 - 核心数据与交互逻辑
+     * ============================================================================
+     */
+    const INITIAL_POINTS = 20;
+
+    // 非地面士兵岗位列表（用于真理部反摸鱼平衡补丁）
+    const NON_GROUND_ROLES = ['democracy_officer', 'eagle_one', 'truth_inspector'];
+
+    const DATA = {
+      citizenLevel: {
+        id: 'citizenLevel',
+        step: '一',
+        title: '公民等级',
+        subtitle: '必选其一 · 决定你的出生背景与社会地位',
+        options: [
+          { id: 'class_a', name: 'A级超级公民', points: -15, desc: '居住在超级地球核心区，投票算法永远优先匹配你的意愿。' },
+          { id: 'normal_citizen', name: '普通公民', points: 0, desc: '朝九晚五为战争机器贡献劳动，过着平凡而充实的爱国生活。' },
+          { id: 'rebel_descendant', name: '思想犯/叛国者后代', points: 10, desc: '一出生就在真理部的重点监控名单上，随时准备进自由营再教育。' },
+          { id: 'no_c01', name: '未经C-01授权而出生', points: 15, desc: '你从小就是“人道培养”计划里的一部分，成年后会自动加入绝地潜兵。' }
+        ]
+      },
+      deploymentZone: {
+        id: 'deploymentZone',
+        step: '二',
+        title: '部署星区',
+        subtitle: '必选其一 · 决定你的开局所在地与周边环境威胁',
+        options: [
+          { id: 'super_earth', name: '超级地球本土', points: -15, desc: '也许是银河系最安全的地方，日常就是喝解放茶、看爱国宣传片。' },
+          { id: 'outer_colony', name: '外环殖民地', points: 0, desc: '表面宁静祥和，但明天早上窗外可能会突然飘着虫族孢子。' },
+          { id: 'terminid_front', name: '终结族前线', points: 5, desc: '满地酸液与无尽虫海，但至少空气里飘着免费E-710的芬芳。' },
+          { id: 'automaton_front', name: '机器人前线', points: 10, desc: '树林里面怎么会有二进制语？' },
+          { id: 'illuminate_front', name: '光能者前线', points: 10, desc: '一切都很正常，直到蓝色的飞碟和统御舰划破天际。' },
+          { id: 'angels_venture', name: '天使投资', points: 15, desc: '这里风景如画。' },
+          { id: 'calypso', name: '卡利普索', points: 15, desc: '这是个平静的地方。' }
+        ]
+      },
+      serviceRole: {
+        id: 'serviceRole',
+        step: '三',
+        title: '服役岗位',
+        subtitle: '必选其一 · 决定你的初始职业与日常工作内容',
+        options: [
+          { id: 'democracy_officer', name: '超级驱逐舰民主官/轨道炮手', points: -15, branch: 'non-ground', tag: '非地面士兵', desc: '站在舰桥上看别人送死，对着红色信标开炮，顺便负责处决叛徒。' },
+          { id: 'eagle_one', name: '飞鹰一号飞行员', points: -10, branch: 'non-ground', tag: '非地面士兵', desc: '待遇极佳、自带光环，（只要不撞山就）绝对安全，深受前线爱戴。' },
+          { id: 'seaf', name: 'SEAF 常规军', points: 0, branch: 'ground', tag: '地面士兵', desc: '标准的填线宝宝，和虫族比人海战术。' },
+          { id: 'helldiver', name: '绝地潜兵', points: 0, branch: 'ground', tag: '地面士兵', desc: '荣誉拉满的银河精锐。（未经授权而出生者自动选择该项）' },
+          { id: 'truth_inspector', name: '真理部督察员', points: -10, branch: 'non-ground', tag: '非地面士兵', desc: '唯有异端和叛徒不可原谅。' }
+        ]
+      },
+      attributes: [
+        {
+          id: 'physique',
+          index: '1',
+          title: '体质',
+          options: [
+            { id: 'ragdoll', name: '布娃娃体质', points: 10, desc: '稍微被爆炸气浪蹭一下就能飞出五十米。' },
+            { id: 'physique_normal', name: '普通', points: 0, desc: '标准人类体格，跑两步会喘气。' },
+            { id: 'permacura_vip', name: '佩玛丘拉VIP', points: -10, desc: '对治疗剂毫无耐药性，普通治疗针当实验针打。' },
+            { id: 'brawny', name: '健壮体格', points: -15, desc: '把重武器当冲锋枪打，换弹速度快如闪电。' }
+          ]
+        },
+        {
+          id: 'loyalty',
+          index: '2',
+          title: '忠诚度',
+          options: [
+            { id: 'thought_crime', name: '思想滑坡', points: 15, desc: '经常私下质疑“为什么虫族能跨星系传播”，极易被邻居举报。' },
+            { id: 'loyalty_normal', name: '普通', points: 0, desc: '按时收看真理部广播，偶尔会抱怨配给太少。' },
+            { id: 'fanatic', name: '狂热爱国者', points: -5, desc: '对超级地球和绝地潜兵绝对忠诚，但有时分不清枪线那边的是敌人还是友军。' },
+            { id: 'truth_certified', name: '真理部钦定', points: -10, desc: '冷静理性，自带极高精神抗性，甚至能摆脱光能者的精神控制。' }
+          ]
+        },
+        {
+          id: 'tactics',
+          index: '3',
+          title: '战术素养',
+          options: [
+            { id: 'fat_fingers', name: '手残党', points: 10, desc: '关键时刻搓战略配备永远会按错最后一个方向键。' },
+            { id: 'tactics_normal', name: '普通', points: 5, desc: '能正常使用标准配发武器，偶尔会忘记换弹。' },
+            { id: 'stratagem_hero', name: '指令大师', points: -5, desc: '盲操 0.5 秒搓出增援和地狱火炸弹，肌肉记忆拉满。' },
+            { id: 'veteran', name: '老兵', points: -10, desc: '熟悉所有战略配备的指令，空投和火力网位置恰到好处。' }
+          ]
+        },
+        {
+          id: 'luck',
+          index: '4',
+          title: '运气',
+          branched: true,
+          branches: {
+            ground: [
+              { id: 'ragdoll_stirfry', name: '颠锅炒菜', points: 20, desc: '只要场上有远程攻击单位，你永远是第一个飞出去的那个。' },
+              { id: 'friendly_fire_magnet', name: '友军火力磁铁', points: 10, desc: '全场的哨戒炮、护卫犬和火力网都会精准锁定你。' },
+              { id: 'luck_ground_normal', name: '普通', points: 0, desc: '生死有命，全看队友良心。' },
+              { id: 'democracy_protects_g', name: '民主庇护', points: -15, desc: '字面意义上的护甲被动，50% 概率硬吃核弹而不死。' }
+            ],
+            'non-ground': [
+              { id: 'map_disoriented', name: '地图迷向', points: 20, desc: '你会看不清星区/山区的地形，从而招致毁灭性的事故。' },
+              { id: 'aa_magnet', name: '火力磁铁', points: 10, desc: '无论是机器人的防空轨道炮还是光能者的等离子炮，抑或是虫族孢子，你所在的地方总是最先遭殃。' },
+              { id: 'luck_air_normal', name: '普通', points: 0, desc: '生死有命，全看超级地球良心。' },
+              { id: 'democracy_protects_ng', name: '民主庇护', points: -15, desc: '你能在被打下来之前成功撤退，但不总是这样。' }
+            ]
+          }
+        },
+        {
+          id: 'combat',
+          index: '5',
+          title: '战斗能力',
+          branched: true,
+          branches: {
+            ground: [
+              { id: 'stormtrooper_aim', name: '人体描边大师', points: 10, desc: '蹂躏者的头，大双足的髋，你大概永远打不中。' },
+              { id: 'combat_seaf', name: 'SEAF', points: 0, desc: '能提供自己的火力，但被近身之后就还不了手。' },
+              { id: 'viper_commando', name: '毒蛇突击兵', points: -10, desc: '超级地球版卡塔昌人，善用战备、枪械和近战，能在虫族围攻之下奇迹生还。' },
+              { id: 'service_209', name: '服役时间：209天', points: -15, desc: '真正意义上的全能，同时有老兵战友保驾护航。' }
+            ],
+            'non-ground': [
+              { id: 'atmo_interference', name: '大气干扰', points: 5, desc: '你的投弹和炮击精确度很低，真理部早就盯上你了。' },
+              { id: 'well_trained', name: '训练有素', points: 0, desc: '能提供自己的火力，但仅限于此了。' },
+              { id: 'italian_cannon', name: '意大利炮', points: -5, desc: '你能用上最先进的强化战备，但你去的地方也可能是最危险的（例如生化斯坦）。' }
+            ]
+          }
+        },
+        {
+          id: 'other',
+          index: '6',
+          title: '其他能力',
+          options: [
+            { id: 'vehicle_killer', name: '载具杀手', points: 10, groundOnly: true, desc: '只要你握住方向盘，无论是FRV还是运油车，它们最终都能底盘朝天。' },
+            { id: 'standard_soldier', name: '标准训练士兵', points: 0, desc: '中规中矩，但一个失误可能造成团灭。' },
+            { id: 'war_commander', name: '战争指挥官', points: -10, desc: '你能看懂银河战争局势，明白战略要地，积极组织潜兵夺取高价值目标。' },
+            { id: 'weapon_master', name: '武器大师', points: -15, desc: '你知道各种武器的威力和原理，是活着的百科全书。' }
+          ]
+        }
+      ],
+      traits: {
+        positive: [
+          { id: 'c01_approved', name: 'C-01 表格已获批', points: -5, desc: '人生赢家，拥有合法繁衍权，心理健康值拉满。' },
+          { id: 'pelican_favor', name: '鹈鹕一号的偏爱', points: -5, desc: '撤离船永远不会卡进地底，且起飞前会为你多等十秒钟。' },
+          { id: 'healthy_diet', name: '饮食健康', points: -5, desc: '你的用餐表里没有莫名其妙的添加剂，这使你很少身体不适。' },
+          { id: 'se_fortress', name: '超级地球要塞', points: -10, desc: '你所在的星球有重型 SEAF 部队驻扎。' },
+          { id: 'custom_gear', name: '定制装备', points: -10, desc: '你拥有一把强度中等的非官方武器，你对它非常熟悉。' },
+          { id: 'journalist', name: '记者', points: -10, desc: '你是战场上跑的最快的那个，无论是搬SSSD还是遭遇敌群。' },
+          { id: 'full_warbonds', name: '高配军械库', points: -20, desc: '开局全解锁所有战争债券，不用在集装箱里翻找超级货币。' },
+          { id: 'battle_brother', name: '引路人', points: -20, desc: '会有一个好兄弟一直和你并肩作战。' }
+        ],
+        negative: [
+          { id: 'slippery_hands', name: '手滑', points: 5, groundOnly: true, desc: '每次被击倒时，手里的战备信标和手雷必定落到自己脚下。' },
+          { id: 'harmless_env', name: '“无害”的环境词条', points: 5, desc: '你所在的星球永远伴有火焰龙卷风、沙尘暴或暴风雪。' },
+          { id: 'complex_deploy', name: '复杂的战略配备部署流程', points: 5, desc: '你叫下来的装备可能没有弹药，你打出去的炮弹可能是哑弹。' },
+          { id: 'tk_aura', name: 'TK光环', points: 10, desc: '你的小队成员永远喜欢带空爆火箭筒、电弧塔和反步兵地雷。' },
+          { id: 'supply_blackhole', name: '补给黑洞', points: 10, groundOnly: true, desc: '你所在的小队总有人喜欢一个人吃四份补给。' },
+          { id: 'gloom_zone', name: '寂域', points: 10, desc: '你的星球最近发生了一些天气和引力扰动，绝地潜兵会来的……对吧？' },
+          { id: 'chaos_divers', name: '混沌主义队友', points: 15, desc: '他们自诩正义，但你需要在他们放冷枪的时候掏出武器反击。' }
+        ]
+      }
+    };
+
+    // 必选键顺序列表（共9项）
+    const MANDATORY_KEYS = [
+      'citizenLevel',
+      'deploymentZone',
+      'serviceRole',
+      'physique',
+      'loyalty',
+      'tactics',
+      'luck',
+      'combat',
+      'other'
+    ];
+
+    // 应用核心状态
+    const state = {
+      selections: {
+        citizenLevel: null,
+        deploymentZone: null,
+        serviceRole: null,
+        physique: null,
+        loyalty: null,
+        tactics: null,
+        luck: null,
+        combat: null,
+        other: null
+      },
+      traits: new Set(),
+      branch: 'ground', // 'ground' | 'non-ground'
+      roleLocked: false,
+      lastCopyText: ''
+    };
+
+    let toastTimer = null;
+
+    /**
+     * 显示底部轻量提示条
+     */
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+
+    /**
+     * 查找某项必选配置对应的选项对象
+     */
+    function findOption(key, optionId) {
+      if (!optionId) return null;
+      if (DATA[key] && DATA[key].options) {
+        return DATA[key].options.find(o => o.id === optionId) || null;
+      }
+      const attr = DATA.attributes.find(a => a.id === key);
+      if (!attr) return null;
+      if (attr.branched) {
+        return (attr.branches.ground.find(o => o.id === optionId) ||
+                attr.branches['non-ground'].find(o => o.id === optionId) || null);
+      }
+      return attr.options.find(o => o.id === optionId) || null;
+    }
+
+    /**
+     * 查找特质对象
+     */
+    function findTrait(id) {
+      return DATA.traits.positive.find(t => t.id === id) ||
+             DATA.traits.negative.find(t => t.id === id) || null;
+    }
+
+    /**
+     * 判断当前选中的服役岗位是否为“非地面士兵”
+     */
+    function isNonGroundRole() {
+      return NON_GROUND_ROLES.includes(state.selections.serviceRole);
+    }
+
+    /**
+     * 真理部反摸鱼平衡补丁：切换到非地面岗位时，自动清理仅限地面士兵的词条
+     */
+    function enforceGroundOnlyRestrictions() {
+      if (!isNonGroundRole()) return false;
+      let removed = false;
+
+      if (state.selections.other === 'vehicle_killer') {
+        state.selections.other = null;
+        removed = true;
+      }
+      if (state.traits.has('slippery_hands')) {
+        state.traits.delete('slippery_hands');
+        removed = true;
+      }
+      if (state.traits.has('supply_blackhole')) {
+        state.traits.delete('supply_blackhole');
+        removed = true;
+      }
+
+      return removed;
+    }
+
+    /**
+     * 切换地面 / 非地面分支，若原分支已选项不在新分支中则清空
+     */
+    function setBranch(newBranch) {
+      if (state.branch === newBranch) return;
+      state.branch = newBranch;
+      for (const attr of DATA.attributes) {
+        if (attr.branched && state.selections[attr.id]) {
+          const valid = attr.branches[newBranch].some(o => o.id === state.selections[attr.id]);
+          if (!valid) {
+            state.selections[attr.id] = null;
+          }
+        }
+      }
+    }
+
+    /**
+     * 计算当前剩余点数与必选完成数
+     */
+    function calculateTotals() {
+      let total = INITIAL_POINTS;
+      let completed = 0;
+
+      for (const key of MANDATORY_KEYS) {
+        const opt = findOption(key, state.selections[key]);
+        if (opt) {
+          total += opt.points;
+          completed++;
+        }
+      }
+
+      for (const tid of state.traits) {
+        const t = findTrait(tid);
+        if (t) total += t.points;
+      }
+
+      return { total, completed };
+    }
+
+    /**
+     * 格式化点数徽章 HTML
+     */
+    function formatPointBadge(points) {
+      if (points > 0) {
+        return `<span class="shrink-0 font-hud font-bold text-xs sm:text-sm px-2 py-0.5 bg-se-green/15 text-se-green border border-se-green/50">+${points}</span>`;
+      }
+      if (points < 0) {
+        return `<span class="shrink-0 font-hud font-bold text-xs sm:text-sm px-2 py-0.5 bg-se-red/15 text-se-red border border-se-red/50">${points}</span>`;
+      }
+      return `<span class="shrink-0 font-hud font-bold text-xs sm:text-sm px-2 py-0.5 bg-se-panelLight text-se-muted border border-se-border">0</span>`;
+    }
+
+    /**
+     * 隐藏校验提示与已生成的档案卡
+     */
+    function hideValidationAndDossier() {
+      document.getElementById('validation-error').classList.add('hidden');
+      document.getElementById('dossier-container').classList.add('hidden');
+    }
+
+    /**
+     * 处理必选项点击
+     */
+    function selectMandatory(key, optionId) {
+      // 如果服役岗位被锁定，阻止修改
+      if (key === 'serviceRole' && state.roleLocked) {
+        showToast('⚠️ 已触发人道培养计划：强制分配绝地潜兵');
+        return;
+      }
+
+      // 反摸鱼补丁：非地面岗位禁止选择 groundOnly 能力
+      const targetOpt = findOption(key, optionId);
+      if (targetOpt && targetOpt.groundOnly && isNonGroundRole()) {
+        showToast('⚠️ 非地面岗位无法白嫖此地面词条');
+        return;
+      }
+
+      state.selections[key] = optionId;
+
+      // 特殊规则 1：未经C-01授权而出生 -> 自动选中绝地潜兵并锁定，切换至地面士兵
+      if (key === 'citizenLevel') {
+        if (optionId === 'no_c01') {
+          state.selections.serviceRole = 'helldiver';
+          state.roleLocked = true;
+          setBranch('ground');
+          showToast('⚠️ 已触发人道培养计划：强制分配绝地潜兵');
+        } else {
+          state.roleLocked = false;
+        }
+      }
+
+      // 特殊规则 2：服役岗位自动切换分支，并执行反摸鱼补丁清理
+      if (key === 'serviceRole') {
+        const role = findOption('serviceRole', optionId);
+        if (role && role.branch) {
+          setBranch(role.branch);
+        }
+        const cleaned = enforceGroundOnlyRestrictions();
+        if (cleaned) {
+          showToast('⚠️ 真理部反摸鱼补丁已生效：已自动移除非地面岗位不可用的地面词条');
+        }
+      }
+
+      hideValidationAndDossier();
+      renderAll();
+    }
+
+    /**
+     * 处理特质多选点击
+     */
+    function toggleTrait(traitId) {
+      const trait = findTrait(traitId);
+      if (trait && trait.groundOnly && isNonGroundRole()) {
+        showToast('⚠️ 非地面岗位无法白嫖此地面词条');
+        return;
+      }
+
+      if (state.traits.has(traitId)) {
+        state.traits.delete(traitId);
+      } else {
+        state.traits.add(traitId);
+      }
+      hideValidationAndDossier();
+      renderAll();
+    }
+
+    /**
+     * 渲染标准单选区块（公民等级 / 部署星区 / 服役岗位）
+     */
+    function renderStandardSection(sectionData) {
+      const selectedId = state.selections[sectionData.id];
+      const isRoleSection = sectionData.id === 'serviceRole';
+
+      const cardsHtml = sectionData.options.map(opt => {
+        const isSelected = selectedId === opt.id;
+        const isLocked = isRoleSection && state.roleLocked && opt.id !== 'helldiver';
+        const roleTag = opt.tag
+          ? `<span class="text-[10px] font-hud font-bold px-1.5 py-0.5 border ${opt.branch === 'ground' ? 'bg-se-yellow/10 text-se-yellow border-se-yellow/40' : 'bg-blue-500/15 text-blue-300 border-blue-400/40'}">${opt.tag}</span>`
+          : '';
+        const lockNote = (isRoleSection && state.roleLocked && opt.id === 'helldiver')
+          ? `<div class="text-[11px] font-bold text-se-yellow bg-se-yellow/10 border border-se-yellow/40 px-2 py-1 mt-1">🔒 人道培养计划强制锁定</div>`
+          : '';
+
+        return `
+          <div onclick="selectMandatory('${sectionData.id}', '${opt.id}')"
+               class="option-card p-4 chamfer-btn flex flex-col justify-between gap-2 ${isSelected ? 'is-selected' : ''} ${isLocked ? 'is-locked' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-bold text-white text-sm sm:text-base flex flex-wrap items-center gap-1.5">
+                <span>${opt.name}</span>
+                ${roleTag}
+              </div>
+              ${formatPointBadge(opt.points)}
+            </div>
+            <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">${opt.desc}</p>
+            ${lockNote}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-se-border pb-2">
+            <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+              <span class="text-se-yellow font-hud">${sectionData.step}、</span>
+              <span>${sectionData.title}</span>
+            </h2>
+            <span class="text-xs text-se-muted font-hud">${sectionData.subtitle}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            ${cardsHtml}
+          </div>
+        </section>
+      `;
+    }
+
+    /**
+     * 渲染第四部分：基础能力（含地面/非地面动态分支）
+     */
+    function renderAttributesSection() {
+      const branchLabel = state.branch === 'ground' ? '地面士兵分支' : '非地面士兵分支';
+      const branchColor = state.branch === 'ground'
+        ? 'bg-se-yellow/15 text-se-yellow border-se-yellow/50'
+        : 'bg-blue-500/15 text-blue-300 border-blue-400/50';
+
+      const subBlocks = DATA.attributes.map(attr => {
+        const selectedId = state.selections[attr.id];
+        const options = attr.branched ? attr.branches[state.branch] : attr.options;
+        const branchBadge = attr.branched
+          ? `<span class="text-[11px] font-hud font-bold px-2 py-0.5 border ${branchColor}">${branchLabel}</span>`
+          : '';
+
+        const cardsHtml = options.map(opt => {
+          const isSelected = selectedId === opt.id;
+          const isLocked = Boolean(opt.groundOnly && isNonGroundRole());
+          const groundBadge = opt.groundOnly
+            ? `<span class="text-[10px] font-hud font-bold px-1.5 py-0.5 border ${isLocked ? 'bg-se-red/20 text-se-red border-se-red/60' : 'bg-se-yellow/10 text-se-yellow border-se-yellow/40'}">[仅限地面士兵]</span>`
+            : '';
+          const lockedHint = isLocked
+            ? `<div class="text-[11px] font-bold text-se-red bg-se-red/10 border border-se-red/40 px-2 py-1 mt-1">🔒 非地面岗位无法白嫖此地面词条</div>`
+            : '';
+
+          return `
+            <div onclick="selectMandatory('${attr.id}', '${opt.id}')"
+                 class="option-card p-3.5 chamfer-btn flex flex-col justify-between gap-2 ${isSelected ? 'is-selected' : ''} ${isLocked ? 'is-locked' : ''}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="font-bold text-white text-sm sm:text-base flex flex-wrap items-center gap-1.5">
+                  <span>${opt.name}</span>
+                  ${groundBadge}
+                </div>
+                ${formatPointBadge(opt.points)}
+              </div>
+              <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">${opt.desc}</p>
+              ${lockedHint}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="space-y-3 bg-se-panel/50 border border-se-border/80 p-4 sm:p-5 chamfer-box">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <span class="w-6 h-6 inline-flex items-center justify-center bg-se-panelLight border border-se-yellow/60 text-se-yellow font-hud text-xs">${attr.index}</span>
+                <span>${attr.title}</span>
+                ${branchBadge}
+              </h3>
+              <span class="text-xs font-hud ${selectedId ? 'text-se-green' : 'text-se-muted'}">
+                ${selectedId ? '✓ 已选定' : '必选其一'}
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${cardsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <section class="space-y-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-se-border pb-2">
+            <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+              <span class="text-se-yellow font-hud">四、</span>
+              <span>基础能力</span>
+            </h2>
+            <span class="text-xs text-se-muted font-hud">每项必选其一 · 第4、5项将根据你的服役岗位自动切换分支</span>
+          </div>
+          <div class="space-y-5">
+            ${subBlocks}
+          </div>
+        </section>
+      `;
+    }
+
+    /**
+     * 渲染第五部分：特质池（多选）
+     */
+    function renderTraitsSection() {
+      const renderTraitList = (list) => list.map(t => {
+        const isSelected = state.traits.has(t.id);
+        const isLocked = Boolean(t.groundOnly && isNonGroundRole());
+        const groundBadge = t.groundOnly
+          ? `<span class="text-[10px] font-hud font-bold px-1.5 py-0.5 border ${isLocked ? 'bg-se-red/20 text-se-red border-se-red/60' : 'bg-se-yellow/10 text-se-yellow border-se-yellow/40'}">[仅限地面士兵]</span>`
+          : '';
+        const lockedHint = isLocked
+          ? `<div class="text-[11px] font-bold text-se-red bg-se-red/10 border border-se-red/40 px-2 py-1 mt-1">🔒 非地面岗位无法白嫖此地面词条</div>`
+          : '';
+
+        return `
+          <div onclick="toggleTrait('${t.id}')"
+               class="option-card p-3.5 chamfer-btn flex flex-col justify-between gap-2 ${isSelected ? 'is-selected' : ''} ${isLocked ? 'is-locked' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="font-bold text-white text-sm sm:text-base flex flex-wrap items-center gap-1.5">
+                <span>${t.name}</span>
+                ${groundBadge}
+              </div>
+              ${formatPointBadge(t.points)}
+            </div>
+            <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">${t.desc}</p>
+            ${lockedHint}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <section class="space-y-5">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-se-border pb-2">
+            <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2">
+              <span class="text-se-yellow font-hud">五、</span>
+              <span>特质池</span>
+            </h2>
+            <span class="text-xs text-se-muted font-hud">自由多选 · 搭配正面福利与负面挑战平衡民主点数</span>
+          </div>
+
+          <!-- 正面特质 -->
+          <div class="space-y-3">
+            <h3 class="text-sm sm:text-base font-bold text-se-red font-hud flex items-center gap-2">
+              <span>🌟 正面特质（消耗点数）</span>
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${renderTraitList(DATA.traits.positive)}
+            </div>
+          </div>
+
+          <!-- 负面特质 -->
+          <div class="space-y-3 pt-2">
+            <h3 class="text-sm sm:text-base font-bold text-se-green font-hud flex items-center gap-2">
+              <span>💀 负面特质（增加点数）</span>
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${renderTraitList(DATA.traits.negative)}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    /**
+     * 更新顶部 HUD 状态栏
+     */
+    function updateHUD() {
+      const { total, completed } = calculateTotals();
+      const pointsEl = document.getElementById('hud-points');
+      const warnEl = document.getElementById('hud-deficit-warn');
+      const progressText = document.getElementById('hud-progress-text');
+      const progressBar = document.getElementById('hud-progress-bar');
+
+      pointsEl.textContent = total;
+      if (total < 0) {
+        pointsEl.classList.remove('text-se-yellow');
+        pointsEl.classList.add('text-se-red');
+        warnEl.classList.remove('hidden');
+      } else {
+        pointsEl.classList.remove('text-se-red');
+        pointsEl.classList.add('text-se-yellow');
+        warnEl.classList.add('hidden');
+      }
+
+      progressText.textContent = `${completed} / ${MANDATORY_KEYS.length}`;
+      const pct = Math.round((completed / MANDATORY_KEYS.length) * 100);
+      progressBar.style.width = `${pct}%`;
+    }
+
+    /**
+     * 重新渲染全部交互区与 HUD
+     */
+    function renderAll() {
+      const container = document.getElementById('cyoa-sections');
+      container.innerHTML = [
+        renderStandardSection(DATA.citizenLevel),
+        renderStandardSection(DATA.deploymentZone),
+        renderStandardSection(DATA.serviceRole),
+        renderAttributesSection(),
+        renderTraitsSection()
+      ].join('');
+      updateHUD();
+    }
+
+    /**
+     * 随机抽取数组元素
+     */
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    /**
+     * ⚡ 随机空投配置（确保点数 >= 0 且遵守反摸鱼补丁）
+     */
+    function randomizeAll() {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        state.traits.clear();
+        state.roleLocked = false;
+
+        // 1. 公民等级
+        const citizen = pickRandom(DATA.citizenLevel.options);
+        state.selections.citizenLevel = citizen.id;
+
+        // 2. 部署星区
+        const zone = pickRandom(DATA.deploymentZone.options);
+        state.selections.deploymentZone = zone.id;
+
+        // 3. 服役岗位（遵守 C-01 联动）
+        if (citizen.id === 'no_c01') {
+          state.selections.serviceRole = 'helldiver';
+          state.roleLocked = true;
+          state.branch = 'ground';
+        } else {
+          const role = pickRandom(DATA.serviceRole.options);
+          state.selections.serviceRole = role.id;
+          state.branch = role.branch;
+        }
+
+        // 4. 基础能力（非地面岗位自动排除 groundOnly）
+        for (const attr of DATA.attributes) {
+          let opts = attr.branched ? attr.branches[state.branch] : attr.options;
+          if (isNonGroundRole()) {
+            opts = opts.filter(o => !o.groundOnly);
+          }
+          state.selections[attr.id] = pickRandom(opts).id;
+        }
+
+        // 5. 随机加 1~3 个特质（非地面岗位自动排除仅限地面词条）
+        const availableNegativeTraits = isNonGroundRole()
+          ? DATA.traits.negative.filter(t => !t.groundOnly)
+          : DATA.traits.negative;
+        const allTraits = [...DATA.traits.positive, ...availableNegativeTraits];
+        const count = Math.floor(Math.random() * 3) + 1;
+        for (let i = 0; i < count; i++) {
+          state.traits.add(pickRandom(allTraits).id);
+        }
+
+        const { total } = calculateTotals();
+        if (total >= 0) break;
+
+        // 若仍为负数，补充可用负面特质拉回非负
+        if (attempt === 39) {
+          for (const nt of availableNegativeTraits) {
+            state.traits.add(nt.id);
+            if (calculateTotals().total >= 0) break;
+          }
+        }
+      }
+
+      hideValidationAndDossier();
+      renderAll();
+      showToast('⚡ 已生成随机空投配置，准备就绪！');
+    }
+
+    /**
+     * ↺ 重置档案
+     */
+    function resetAll() {
+      for (const key of MANDATORY_KEYS) {
+        state.selections[key] = null;
+      }
+      state.traits.clear();
+      state.branch = 'ground';
+      state.roleLocked = false;
+      hideValidationAndDossier();
+      renderAll();
+      showToast('↺ 档案已重置，民主点数已恢复至 20');
+    }
+
+    /**
+     * 检测是否触发真理部免责声明（隐藏规则）
+     */
+    function checkHiddenDisclaimer() {
+      const zone = state.selections.deploymentZone;
+      const role = state.selections.serviceRole;
+      const loyalty = state.selections.loyalty;
+
+      // 情况 1：思想滑坡，直接被真理部盯上
+      if (loyalty === 'thought_crime') {
+        return {
+          triggered: true,
+          title: '⚠️ 思想审查未通过：强制再教育空投',
+          desc: '真理部监听到您存在严重的“思想滑坡”倾向。您的原定岗位已被撤销，现免费升级为【绝地潜兵】并即刻空投至最高难度前线以净化灵魂！'
+        };
+      }
+
+      // 情况 2：试图躲在超级地球本土/外环殖民地且不担任前线战斗岗位
+      const isSafeZone = (zone === 'super_earth' || zone === 'outer_colony');
+      const isSafeRole = (role === 'democracy_officer' || role === 'eagle_one' || role === 'truth_inspector');
+      if (isSafeZone && isSafeRole && loyalty !== 'truth_certified' && loyalty !== 'fanatic') {
+        return {
+          triggered: true,
+          title: '⚠️ 爱国热忱低于平均值：免责声明已生效',
+          desc: '评估系统检测到您试图通过堆叠安全星区与后方岗位逃避前线服役！依据免责声明，真理部已将您的岗位免费升级为【绝地潜兵】，正为您匹配十级难度地狱空投舱！'
+        };
+      }
+
+      return {
+        triggered: false,
+        title: '✓ 真理部审批通过：合格的民主捍卫者',
+        desc: '您的爱国热忱与服役档案完全符合超级地球标准。祝您在银河战线上旗开得胜，为了自由、和平与管理式民主！'
+      };
+    }
+
+    /**
+     * 提交审批并生成《超级地球公民服役档案卡》
+     */
+    function submitDossier() {
+      const errorBox = document.getElementById('validation-error');
+      const { total, completed } = calculateTotals();
+
+      // 校验 1：必选项是否全部填完
+      if (completed < MANDATORY_KEYS.length) {
+        const missingNames = [];
+        const labelMap = {
+          citizenLevel: '公民等级',
+          deploymentZone: '部署星区',
+          serviceRole: '服役岗位',
+          physique: '体质',
+          loyalty: '忠诚度',
+          tactics: '战术素养',
+          luck: '运气',
+          combat: '战斗能力',
+          other: '其他能力'
+        };
+        for (const k of MANDATORY_KEYS) {
+          if (!state.selections[k]) missingNames.push(labelMap[k]);
+        }
+        errorBox.innerHTML = `<strong>❌ 档案不完整：</strong>仍有必选项未填写（${missingNames.join('、')}）。请完成所有必选项后再提交真理部审批。`;
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      // 校验 2：剩余点数不可为负数
+      if (total < 0) {
+        errorBox.innerHTML = `<strong>❌ 民主点数透支（当前 ${total} 点）：</strong>剩余点数不可为负数！请减少正面福利或增加负面挑战。`;
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      errorBox.classList.add('hidden');
+
+      // 生成档案编号
+      const recordId = `SE-${Math.floor(100000 + Math.random() * 900000)}`;
+      document.getElementById('dossier-id').textContent = recordId;
+
+      // 渲染隐藏规则审批印章
+      const verdict = checkHiddenDisclaimer();
+      const stampArea = document.getElementById('dossier-stamp-area');
+      if (verdict.triggered) {
+        stampArea.innerHTML = `
+          <div class="stamp-animate bg-se-red/15 border-2 border-se-red p-4 chamfer-btn">
+            <div class="font-hud font-black text-se-red text-base sm:text-lg tracking-wider">${verdict.title}</div>
+            <p class="text-xs sm:text-sm text-gray-200 mt-1 leading-relaxed">${verdict.desc}</p>
+          </div>
+        `;
+      } else {
+        stampArea.innerHTML = `
+          <div class="stamp-animate bg-se-green/10 border-2 border-se-green p-4 chamfer-btn">
+            <div class="font-hud font-black text-se-green text-base sm:text-lg tracking-wider">${verdict.title}</div>
+            <p class="text-xs sm:text-sm text-gray-200 mt-1 leading-relaxed">${verdict.desc}</p>
+          </div>
+        `;
+      }
+
+      // 汇总各必选项
+      const rows = [
+        { label: '公民等级', opt: findOption('citizenLevel', state.selections.citizenLevel) },
+        { label: '部署星区', opt: findOption('deploymentZone', state.selections.deploymentZone) },
+        { label: '服役岗位', opt: findOption('serviceRole', state.selections.serviceRole) },
+        { label: '体质', opt: findOption('physique', state.selections.physique) },
+        { label: '忠诚度', opt: findOption('loyalty', state.selections.loyalty) },
+        { label: '战术素养', opt: findOption('tactics', state.selections.tactics) },
+        { label: `运气（${state.branch === 'ground' ? '地面' : '非地面'}）`, opt: findOption('luck', state.selections.luck) },
+        { label: `战斗能力（${state.branch === 'ground' ? '地面' : '非地面'}）`, opt: findOption('combat', state.selections.combat) },
+        { label: '其他能力', opt: findOption('other', state.selections.other) }
+      ];
+
+      document.getElementById('dossier-grid').innerHTML = rows.map(r => `
+        <div class="bg-se-bg/80 border border-se-border p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-hud text-se-muted">${r.label}</div>
+            <div class="font-bold text-white mt-0.5">${r.opt.name}</div>
+          </div>
+          ${formatPointBadge(r.opt.points)}
+        </div>
+      `).join('');
+
+      // 汇总特质
+      const traitsArr = Array.from(state.traits).map(id => findTrait(id)).filter(Boolean);
+      const traitsContainer = document.getElementById('dossier-traits');
+      if (traitsArr.length === 0) {
+        traitsContainer.innerHTML = `<span class="text-xs text-se-muted">无额外特质</span>`;
+      } else {
+        traitsContainer.innerHTML = traitsArr.map(t => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-se-panelLight border border-se-border text-xs font-bold text-white">
+            <span>${t.name}</span>
+            <span class="font-hud ${t.points > 0 ? 'text-se-green' : 'text-se-red'}">${t.points > 0 ? '+' + t.points : t.points}</span>
+          </span>
+        `).join('');
+      }
+
+      // 构建算式
+      const formulaParts = [`${INITIAL_POINTS}`];
+      for (const r of rows) {
+        if (r.opt.points !== 0) {
+          formulaParts.push(r.opt.points > 0 ? `+ ${r.opt.points}` : `- ${Math.abs(r.opt.points)}`);
+        }
+      }
+      for (const t of traitsArr) {
+        if (t.points !== 0) {
+          formulaParts.push(t.points > 0 ? `+ ${t.points}` : `- ${Math.abs(t.points)}`);
+        }
+      }
+      const formulaStr = `${formulaParts.join(' ')} = ${total}`;
+      document.getElementById('dossier-formula').textContent = formulaStr;
+      document.getElementById('dossier-final-points').textContent = `${total} 点`;
+
+      // 生成可复制的纯文本战绩
+      const traitsText = traitsArr.length > 0
+        ? traitsArr.map(t => `${t.name}(${t.points > 0 ? '+' + t.points : t.points})`).join('、')
+        : '无';
+
+      state.lastCopyText = [
+        `【超级地球真理部：公民服役档案卡 // ${recordId}】`,
+        `审批结果：${verdict.title}`,
+        `--------------------------------`,
+        ...rows.map(r => `${r.label}：${r.opt.name} (${r.opt.points > 0 ? '+' + r.opt.points : r.opt.points})`),
+        `特质列表：${traitsText}`,
+        `--------------------------------`,
+        `点数结算：${formulaStr} 点`
+      ].join('\n');
+
+      // 展示档案卡并平滑滚动到该区域
+      const dossierEl = document.getElementById('dossier-container');
+      dossierEl.classList.remove('hidden');
+      dossierEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    /**
+     * 一键复制配置文本（兼容 iFrame 环境）
+     */
+    function copyDossierText() {
+      if (!state.lastCopyText) return;
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = state.lastCopyText;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast('📋 档案文本已复制到剪贴板！');
+      } catch (err) {
+        showToast('❌ 复制失败，请手动选中复制');
+      }
+    }
+
+
+    // === 荣誉档案扩展：独立于原始点数系统 ===
+    const STORE_KEY = 'superEarthHonors.v2';
+    const blankArchive = () => ({unlocked:[], endings:[], builds:[], zones:[], roles:[], edits:0, randomStreak:0, rejectedStreak:0});
+    let archive=blankArchive(), storageOK=true, honorFilter='all', pendingRandom=false, currentFate=null;
+    try { const raw=JSON.parse(localStorage.getItem(STORE_KEY)||'null'); if(raw && typeof raw==='object') { for(const k of Object.keys(archive)) { if(Array.isArray(archive[k]) && Array.isArray(raw[k])) archive[k]=raw[k].filter(x=>typeof x==='string'); else if(typeof archive[k]==='number' && Number.isFinite(raw[k])) archive[k]=Math.max(0,raw[k]); } } } catch(e){storageOK=false;}
+    const has=(...ids)=>ids.every(id=>Object.values(state.selections).includes(id)||state.traits.has(id));
+    const one=(...ids)=>ids.some(id=>has(id));
+    const approved=()=>!checkHiddenDisclaimer().triggered;
+    const A=(id,name,group,desc,hint,test)=>({id,name,group,desc,hint,test});
+    const ACH=[
+      A('history','活着的历史','荣耀','有些人进入历史，有些人成为了历史。','服役209天＋老兵',()=>has('service_209','veteran')),
+      A('catachan','卡塔昌来的？','荣耀','虫族开始怀疑谁才是顶级掠食者。','毒蛇突击兵＋健壮体格',()=>has('viper_commando','brawny')),
+      A('reliable','比增援信标更可靠','荣耀','遇到任何问题，新兵们先看看你还活着没有。','指令大师＋服役209天',()=>has('stratagem_hero','service_209')),
+      A('chess','银河棋手','荣耀','你看到的不是地图，而是文明的命运。','真理部钦定＋战争指挥官＋老兵',()=>has('truth_certified','war_commander','veteran')),
+      A('sky','天空属于我','荣耀','地面部队把你的引擎声视为希望。','飞鹰一号＋意大利炮＋民主庇护',()=>has('eagle_one','italian_cannon','democracy_protects_ng')),
+      A('fortress','帝国之拳','荣耀','这里不会陷落。至少今天不会。','SEAF＋超级地球要塞＋战争指挥官',()=>has('seaf','se_fortress','war_commander')),
+      A('graduate','人道培养计划优秀毕业生','荣耀','非法出生，合法传奇。','未经授权出生＋服役209天',()=>has('no_c01','service_209')),
+      A('death','死神拒收','荣耀','死神已将您的档案退回原部门。','佩玛丘拉VIP＋民主庇护',()=>has('permacura_vip')&&one('democracy_protects_g','democracy_protects_ng')),
+      A('brothers','兄弟连','荣耀','有些名字永远不会被忘记。','服役209天＋引路人',()=>has('service_209','battle_brother')),
+      A('delivery','民主快递准时送达','荣耀','撤离倒计时不是遗言。','指令大师＋鹈鹕一号的偏爱',()=>has('stratagem_hero','pelican_favor')),
+      A('bowling','超级保龄球','黑色幽默','首款可重复使用的人形炮弹。','布娃娃体质＋颠锅炒菜',()=>has('ragdoll','ragdoll_stirfry')),
+      A('artist','人体描边艺术家','黑色幽默','除了如何打中敌人，你了解所有武器。','人体描边大师＋武器大师',()=>has('stormtrooper_aim','weapon_master')),
+      A('no_fly','禁止起飞','黑色幽默','真理部正在评估山脉是否属于反民主地形。','飞鹰一号＋地图迷向',()=>has('eagle_one','map_disoriented')),
+      A('driving','科目二，零分','黑色幽默','请远离所有具有轮子的民主财产。','载具杀手＋布娃娃体质',()=>has('vehicle_killer','ragdoll')),
+      A('camera','专业战地摄影师','黑色幽默','你的战斗录像比战斗表现更有价值。','记者＋人体描边大师',()=>has('journalist','stormtrooper_aim')),
+      A('paper','纸上谈兵','黑色幽默','能指挥银河战争，却输给最后一个方向键。','战争指挥官＋手残党',()=>has('war_commander','fat_fingers')),
+      A('medical','行走的医疗债务','黑色幽默','佩玛丘拉公司今年财报非常好看。','佩玛丘拉VIP＋颠锅炒菜',()=>has('permacura_vip','ragdoll_stirfry')),
+      A('supply','一人吃饱，全队不饿？','黑色幽默','补给已送达。理论上。','补给黑洞＋复杂部署流程',()=>has('supply_blackhole','complex_deploy')),
+      A('boss','我方才是最终BOSS','黑色幽默','敌人开始同情你的遭遇。','TK光环＋友军火力磁铁＋混沌主义队友',()=>has('tk_aura','friendly_fire_magnet','chaos_divers')),
+      A('talent','我的队友全是人才','黑色幽默','附赠心理治疗券一张（尚待审批）。','TK光环＋补给黑洞＋混沌主义队友',()=>has('tk_aura','supply_blackhole','chaos_divers')),
+      A('iff','敌我不分','黑色幽默','真理部暂时无法确定你正在帮助哪一方。','狂热爱国者＋人体描边大师＋TK光环',()=>has('fanatic','stormtrooper_aim','tk_aura')),
+      A('tourism','这是一颗宜居星球','黑色幽默','宣传册照片拍摄于三年前。','寂域＋无害环境词条',()=>has('gloom_zone','harmless_env')),
+      A('coin','我觉得还能抢救一下','黑色幽默','命运取决于硬币的正反面。','地面民主庇护＋手滑',()=>has('democracy_protects_g','slippery_hands')),
+      A('heir','民主的合法继承人','政治讽刺','您拥有成为人类的完整许可证。','A级超级公民＋C-01获批',()=>has('class_a','c01_approved')),
+      A('class','阶级跃迁','政治讽刺','昨日被审查的人，今天负责审查别人。','思想犯后代＋督察员＋真理部钦定',()=>has('rebel_descendant','truth_inspector','truth_certified')),
+      A('birth','思想正确，出身错误','政治讽刺','一次违法行为产生了如此完美的公民。','未经授权出生＋真理部钦定',()=>has('no_c01','truth_certified')),
+      A('rewrite','家庭历史已修订','政治讽刺','鉴于您的贡献，您的父母从未犯下思想罪。','思想犯后代＋服役209天',()=>has('rebel_descendant','service_209')),
+      A('why','请不要问为什么','政治讽刺','您的审批人员正在接受另一名审批人员的审批。','督察员＋思想滑坡',()=>has('truth_inspector','thought_crime')),
+      A('poster','完美宣传素材','政治讽刺','连出生权都没有，却依然忠诚。','未经授权出生＋狂热爱国者＋服役209天',()=>has('no_c01','fanatic','service_209')),
+      A('donor','民主点数慈善家','政治讽刺','未使用福利已自动捐赠给国防预算。','审批通过且余额≥50',()=>approved()&&calculateTotals().total>=50),
+      A('wait','我们说好一起回去','温情','最后十秒，足够等一个人。','引路人＋鹈鹕一号的偏爱',()=>has('battle_brother','pelican_favor')),
+      A('letter','战火中的家书','温情','两封平安信，穿过无数阵亡通知。','C-01获批＋引路人',()=>has('c01_approved','battle_brother')),
+      A('tomorrow','明天见，兄弟','温情','在没有多少明天的地方，你们依然这样告别。','引路人＋民主庇护',()=>has('battle_brother')&&one('democracy_protects_g','democracy_protects_ng')),
+      A('shield','人类的盾牌','温情','有人为了荣耀，有人为了身后的灯火。','SEAF＋战争指挥官＋超级地球要塞＋普通公民',()=>has('seaf','war_commander','se_fortress','normal_citizen')),
+      A('dinner','生活还在继续','温情','今天没有战报，只有热腾腾的晚餐。','外环殖民地＋饮食健康＋C-01获批',()=>has('outer_colony','healthy_diet','c01_approved')),
+      A('names','并非消耗品','温情','你记得每一个曾与你并肩作战的人。','服役209天＋引路人＋战争指挥官',()=>has('service_209','battle_brother','war_commander')),
+      A('home','为了真正的家园','温情','一盏灯仍为你而亮。','C-01获批＋超级地球本土',()=>has('c01_approved','super_earth')),
+      A('human','真正的绝地潜兵','绝密','这一次，没有任何人替你做出选择。','地面岗位＋真理部钦定＋战争指挥官＋引路人',()=>approved()&&one('seaf','helldiver')&&has('truth_certified','war_commander','battle_brother')),
+      A('probability','概率论的敌人','绝密','科学院建议将您列为一种物理现象。','布娃娃体质＋民主庇护（地面）＋服役209天＋鹈鹕偏爱',()=>has('ragdoll','democracy_protects_g','service_209','pelican_favor')),
+      A('dragon','屠龙者成为被屠的龙','绝密','督察员已转交督察部门。','思想犯后代＋督察员＋思想滑坡＋战争指挥官',()=>has('rebel_descendant','truth_inspector','thought_crime','war_commander')),
+      A('missing','出生即完结','绝密','您的目的地无法定位。','天使投资＋寂域',()=>has('angels_venture','gloom_zone')),
+      A('otherworld','你不是第一个','绝密','检测到未经许可的前世记忆交流。','未经授权出生＋服役209天＋引路人＋思想滑坡',()=>has('no_c01','service_209','battle_brother','thought_crime'))
+    ];
+    const META=[['random','命运由民主决定','第一次提交随机配置'],['reroll','命运并不民主','连续随机配置10次'],['edits','选择困难也是思想罪','修改选项100次'],['debt','国防预算赤字','民主点数≤-50'],['budget','完美预算','恰好用完点数并通过审批'],['safe','我只想活着','首次触发反摸鱼免责声明'],['retry','我就不信了','连续三次触发隐藏免责声明'],['locked','拒绝人道培养','尝试修改被锁定的职业'],['console','程序员也是思想犯','发现隐藏终端指令'],['ten','另一种人生','10份不同的审批通过档案'],['travel','银河旅行者','七个部署星区均通过审批'],['roles','全职业精通','五种岗位均通过审批']];
+    META.forEach(([id,name,hint])=>ACH.push(A(id,name,'行为记录','真理部已记录您的行为。',hint,()=>false)));
+    const E=(id,name,type,test,story,verdict)=>({id,name,type,test,story,verdict});
+    const END=[
+      E('missing','目的地不存在','灾难',()=>has('angels_venture','gloom_zone'),'正在生成转生坐标……\n[OK] 公民档案已创建\n[ERROR] 无法定位目标天体\n[FATAL] 转生对象未找到\n\n您的转生已成功完成。感谢您对人口计划的支持。','享年0秒。'),
+      E('reeducation','免费升级','强制空投',()=>!approved(),'您的原定职业已被撤销。真理部感谢您自愿接受人道再教育。\n您的十级难度空投舱已经准备就绪。\n\n系统提示：您没有拒绝的选项。','实际岗位：绝地潜兵；原始档案仅供参考。'),
+      E('human','为了人类','绝密',()=>one('seaf','helldiver')&&has('truth_certified','war_commander','battle_brother'),'你曾经为超级地球而战。\n后来，你开始为自己的战友而战。\n再后来，你开始为那些从未见过面的人而战。\n你依然穿着那身制服，却终于理解自由、和平与民主真正应该意味着什么。\n这一次，没有任何人替你做出选择。','真理部尚未对此结局作出官方解释。'),
+      E('photo','最后一张合照','羁绊',()=>has('battle_brother','service_209','pelican_favor'),'你们曾经约定，战争结束后一起去超级地球看海。\n多年过去，战争没有结束，但你们终于申请到第一次共同休假。\n海边的合照上没有枪械、盔甲或旗帜。\n它没有被收录进任何官方档案。它只属于你们。','战争没有夺走你所拥有的一切。'),
+      E('sunrise','第一千次日出','传奇',()=>has('helldiver','service_209','democracy_protects_g','pelican_favor'),'舰上的新兵换了一批又一批。民主官老了，飞鹰飞行员退役了，驱逐舰也经过数次翻修。\n而你依然活着。\n真理部试图拍摄你的纪念纪录片，却由于你迟迟没有光荣牺牲，始终无法完成最后一章。','超级地球最不愿意失去的绝地潜兵。'),
+      E('tea','解放茶与日落','幸福',()=>has('super_earth','c01_approved','healthy_diet')&&isNonGroundRole(),'你终于结束了漫长的服役生涯。\n每天午后，你坐在阳台上喝一杯解放茶。电视仍播放银河战争的新闻。\n今天是孩子的生日。\n你关掉电视，走进了厨房。','在疯狂的时代，拥有了一段平凡的人生。'),
+      E('board','棋盘之外','权力',()=>has('class_a','truth_certified','war_commander'),'你逐渐进入超级地球高层。起初你认为那些费解的战略决策来自能力不足。\n后来你发现，他们并不愚蠢。\n结束战争与赢得战争，从来都不是同一个目标。\n现在，你也坐在那张会议桌前。至于如何使用权力……\n档案到此为止。','你看清了棋盘，却发现自己也是棋子。'),
+      E('nameless','没有勋章的人','无名英雄',()=>has('seaf','war_commander','se_fortress','normal_citizen'),'殖民地最终还是陷落了。官方战报定义这是一场失败。\n然而数十艘驶离星球的运输船上，挤满了本应死去的平民。\n多年后，他们建立了新的城市。城市中央有座小小的纪念碑。\n上面没有真理部徽章，只有你的名字。','历史没有记住你，但活下来的人记住了。'),
+      E('open','未完待续','开放',()=>true,'您的故事尚未被记录。\n银河战争仍在继续，而您的服役岗位已经准备就绪。','未来由您自己书写。')
+    ];
+    const SECRETS=[['otherworld','你不是第一个','你曾以为自己是唯一从另一个世界转生的人。直到战友描述了一个没有超级地球、没有银河战争的梦。那些你已经遗忘的街道，他都记得。\n你们第一次意识到，来到这里的可能远不止你一个。\n警告：民主官正在前往您的位置。'],['probability','不可能的公民','三次档案造假调查均以失败告终。你经常被爆炸送上天空，却总能回到驱逐舰。科学院正在讨论是否应将你列为一种尚未发现的物理现象。'],['dragon','超级地球不需要你这样的人','你拥有识别思想犯的能力、理解战争的能力、质疑官方叙事的倾向，以及值得警惕的家庭背景。\n综合评估：你不适合成为督察员，但非常适合成为真理部的工作对象。']];
+    const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function saveArchive(){try{localStorage.setItem(STORE_KEY,JSON.stringify(archive));storageOK=true;}catch(e){storageOK=false;}}
+    function addUnique(key,id){if(!archive[key].includes(id)){archive[key].push(id);return true;}return false;}
+    function unlock(id){return addUnique('unlocked',id);}
+    function renderHonors(){const n=ACH.filter(a=>archive.unlocked.includes(a.id)).length;document.getElementById('honors-count').textContent=`${n} / ${ACH.length}`;document.getElementById('honors-bar').style.width=`${100*n/ACH.length}%`;document.getElementById('honors-storage').textContent=storageOK?'收藏保存在当前浏览器；重置服役档案不会删除收藏。':'浏览器存储不可用；本次会话仍可收集，刷新后可能丢失。';const items=honorFilter==='end'?END.map(e=>({name:e.name,group:e.type,desc:e.verdict,open:archive.endings.includes(e.id)})):ACH.map(a=>({...a,open:archive.unlocked.includes(a.id)})).filter(a=>honorFilter==='all'||(honorFilter==='open'?a.open:!a.open));document.getElementById('honors-grid').innerHTML=items.map(a=>`<div class="border ${a.open?'border-se-yellow/40 bg-se-bg':'border-se-border bg-se-panelLight/40'} p-3 chamfer-box"><div class="text-xs font-hud ${a.open?'text-se-yellow':'text-se-muted'}">${a.open?'◆ '+esc(a.group):'🔒 未发现'}</div><div class="font-bold mt-1">${a.open?esc(a.name):'？？？？'}</div><p class="text-xs text-se-muted mt-1">${a.open?esc(a.desc):'此档案尚未解锁。'}</p>${a.open&&a.hint?`<p class="text-xs text-gray-400 mt-2">${esc(a.hint)}</p>`:''}</div>`).join('')||'<p class="text-se-muted text-sm">暂无记录。</p>';}
+    function setHonorFilter(f){honorFilter=f;renderHonors();}
+    function resetHonors(){if(!confirm('清除所有已收藏成就与命运档案？此操作不可撤销。'))return;archive=blankArchive();pendingRandom=false;saveArchive();renderHonors();hideValidationAndDossier();}
+    function recordMeta(id){if(unlock(id)){showToast('◆ 成就解锁：'+ACH.find(a=>a.id===id).name);}saveArchive();renderHonors();}
+    function observeEdit(){archive.edits++;archive.randomStreak=0;pendingRandom=false;if(archive.edits>=100)recordMeta('edits');if(calculateTotals().total<=-50)recordMeta('debt');saveArchive();}
+    const baseSelect=selectMandatory;selectMandatory=function(key,id){if(key==='serviceRole'&&state.roleLocked&&id!=='helldiver'){recordMeta('locked');baseSelect(key,id);return;}const before=JSON.stringify(state.selections);baseSelect(key,id);if(before!==JSON.stringify(state.selections))observeEdit();};
+    const baseToggle=toggleTrait;toggleTrait=function(id){const before=[...state.traits].join(',');baseToggle(id);if(before!==[...state.traits].join(','))observeEdit();};
+    const baseRandom=randomizeAll;randomizeAll=function(){baseRandom();pendingRandom=true;archive.randomStreak++;if(archive.randomStreak>=10)recordMeta('reroll');if(calculateTotals().total<=-50)recordMeta('debt');saveArchive();};
+    const baseReset=resetAll;resetAll=function(){baseReset();pendingRandom=false;archive.randomStreak=0;saveArchive();};
+    function revealFate(){if(!currentFate)return;const e=currentFate;addUnique('endings',e.id);saveArchive();renderHonors();document.getElementById('fate-reveal').classList.add('hidden');const panel=document.getElementById('fate-content');panel.classList.remove('hidden');panel.innerHTML=`<div class="text-xs font-hud text-se-muted">${esc(e.type)} // 命运预测（非官方战报）</div><h3 class="text-2xl font-black ${['灾难','强制空投'].includes(e.type)?'text-se-red':'text-se-yellow'}">《${esc(e.name)}》</h3><div class="text-sm leading-loose whitespace-pre-line text-gray-200">${esc(e.story)}</div><p class="text-xs italic text-se-muted">最终评价：${esc(e.verdict)}</p>`+SECRETS.filter(([id])=>ACH.find(a=>a.id===id).test()).map(([id,title,story])=>`<div class="border border-se-red/60 bg-se-red/5 p-4 mt-4"><div class="text-xs text-se-red font-hud">CLASSIFIED // 绝密附件</div><h4 class="font-bold text-se-red mt-2">${esc(title)}</h4><p class="text-sm whitespace-pre-line leading-loose mt-2">${esc(story)}</p></div>`).join('');}
+    const baseSubmit=submitDossier;submitDossier=function(){baseSubmit();const {total,completed}=calculateTotals();if(total<0||completed!==9)return;const prior=new Set(archive.unlocked);ACH.filter(a=>a.test()).forEach(a=>unlock(a.id));if(pendingRandom)unlock('random');if(approved()){archive.rejectedStreak=0;addUnique('builds',JSON.stringify([state.selections,[...state.traits].sort()]));addUnique('zones',state.selections.deploymentZone);addUnique('roles',state.selections.serviceRole);if(total===0)unlock('budget');if(archive.builds.length>=10)unlock('ten');if(archive.zones.length>=7)unlock('travel');if(archive.roles.length>=5)unlock('roles');}else{archive.rejectedStreak++;if(state.selections.loyalty!=='thought_crime')unlock('safe');if(archive.rejectedStreak>=3)unlock('retry');}
+      // 反摸鱼审批优先于所有命运；灾难优先于其余正常命运。
+      currentFate=!approved()?END.find(e=>e.id==='reeducation'):END.find(e=>e.test());
+      const newly=ACH.filter(a=>archive.unlocked.includes(a.id)&&!prior.has(a.id));document.getElementById('new-honors').innerHTML=newly.length?'<h3 class="font-hud text-se-yellow font-bold">◆ NEW ACHIEVEMENT UNLOCKED</h3>'+newly.map(a=>`<div class="border border-se-yellow/50 bg-se-yellow/5 p-3 stamp-animate"><div class="font-bold text-se-yellow">${esc(a.name)}</div><p class="text-sm text-gray-300">${esc(a.desc)}</p></div>`).join(''):'<p class="text-xs text-se-muted">本次未发现新成就；已解锁内容可在荣誉档案库查看。</p>';
+      document.getElementById('fate-reveal').classList.remove('hidden');document.getElementById('fate-content').classList.add('hidden');document.getElementById('fate-content').innerHTML='';state.lastCopyText+='\n新增成就：'+(newly.map(a=>a.name).join('、')||'无');saveArchive();renderHonors();};
+    window.democracyIsWatching=()=>{recordMeta('console');return '真理部已记录您的行为。';};
+    renderHonors();
+
+    /**
+     * 按需加载 html2canvas（多 CDN 顺序兜底，不阻塞首屏打开速度）
+     */
+    let html2canvasPromise = null;
+    function loadHtml2Canvas() {
+      if (window.html2canvas) return Promise.resolve(window.html2canvas);
+      if (html2canvasPromise) return html2canvasPromise;
+      const urls = [
+        'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+        'https://cdn.staticfile.net/html2canvas/1.4.1/html2canvas.min.js',
+        'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js'
+      ];
+      html2canvasPromise = new Promise((resolve, reject) => {
+        let idx = 0;
+        const tryNext = () => {
+          if (idx >= urls.length) {
+            html2canvasPromise = null;
+            reject(new Error('无法加载截图组件，请检查网络连接'));
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = urls[idx++];
+          script.async = true;
+          script.onload = () => window.html2canvas ? resolve(window.html2canvas) : tryNext();
+          script.onerror = () => {
+            script.remove();
+            tryNext();
+          };
+          document.head.appendChild(script);
+        };
+        tryNext();
+      });
+      return html2canvasPromise;
+    }
+
+    /**
+     * 📸 将《超级地球公民服役档案卡》导出为 PNG 长图
+     */
+    async function exportDossierImage() {
+      const btn = document.getElementById('btn-export-img');
+      const card = document.getElementById('dossier-card');
+      const exportFooter = document.getElementById('dossier-export-footer');
+      const fateRevealBtn = document.getElementById('fate-reveal');
+      const fatePanel = document.getElementById('fate-panel');
+      if (!card || !btn) return;
+
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '⏳ 正在生成高清档案卡...';
+
+      // 如果玩家还没点开个人命运预测，截图时暂时隐藏整个空的命运框
+      const hideEmptyFate = fateRevealBtn && !fateRevealBtn.classList.contains('hidden');
+
+      try {
+        const h2c = await loadHtml2Canvas();
+        exportFooter.classList.remove('hidden');
+        if (hideEmptyFate && fatePanel) fatePanel.setAttribute('data-html2canvas-ignore', 'true');
+
+        // 临时移除 clip-path 以保证截图四角无渲染毛边
+        const hadChamfer = card.classList.contains('chamfer-box');
+        if (hadChamfer) card.classList.remove('chamfer-box');
+
+        const canvas = await h2c(card, {
+          backgroundColor: '#0b0e12',
+          scale: Math.min(window.devicePixelRatio || 2, 2.5),
+          useCORS: true,
+          logging: false
+        });
+
+        if (hadChamfer) card.classList.add('chamfer-box');
+        exportFooter.classList.add('hidden');
+        if (hideEmptyFate && fatePanel) fatePanel.removeAttribute('data-html2canvas-ignore');
+
+        const dataUrl = canvas.toDataURL('image/png');
+        const recordId = (document.getElementById('dossier-id')?.textContent || 'SE').trim();
+        const fileName = `超级地球服役档案_${recordId}.png`;
+
+        // 填充预览弹窗（兼容手机端/微信长按存图）
+        const modal = document.getElementById('img-modal');
+        const preview = document.getElementById('img-modal-preview');
+        const downloadLink = document.getElementById('img-modal-download');
+        preview.src = dataUrl;
+        downloadLink.href = dataUrl;
+        downloadLink.download = fileName;
+        modal.classList.remove('hidden');
+
+        // 桌面端顺手自动触发一次下载
+        const isMobile = /Android|iPhone|iPad|iPod|MicroMessenger/i.test(navigator.userAgent);
+        if (!isMobile) {
+          downloadLink.click();
+        }
+        showToast('📸 档案卡图片已生成！');
+      } catch (err) {
+        exportFooter.classList.add('hidden');
+        if (hideEmptyFate && fatePanel) fatePanel.removeAttribute('data-html2canvas-ignore');
+        card.classList.add('chamfer-box');
+        showToast('❌ 生成图片失败，请稍后重试或直接复制文本');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    }
+
+    // 绑定按钮事件并初始化渲染
+    document.getElementById('btn-randomize').addEventListener('click', randomizeAll);
+    document.getElementById('btn-reset').addEventListener('click', resetAll);
+    document.getElementById('btn-submit').addEventListener('click', submitDossier);
+    document.getElementById('btn-copy').addEventListener('click', copyDossierText);
+    document.getElementById('btn-export-img').addEventListener('click', exportDossierImage);
+    document.getElementById('img-modal-close').addEventListener('click', () => {
+      document.getElementById('img-modal').classList.add('hidden');
+    });
+    document.getElementById('img-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'img-modal') {
+        document.getElementById('img-modal').classList.add('hidden');
+      }
+    });
+
+    // 首次渲染
+    renderAll();
+  </script>
+</body>
+</html>
